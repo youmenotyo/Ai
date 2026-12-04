@@ -9,7 +9,7 @@ It is intentionally small. It has no memory, database, moderation, dashboard, or
 | Area | Status |
 |---|---|
 | Discord commands and response logic | Tested offline with mocked Discord interactions |
-| Gemini request construction | Tested offline by capturing the SDK's request before it is sent |
+| Gemini request arguments | Tested offline with a fake SDK client |
 | Gemini response handling and errors | Tested offline with fake and SDK-validated responses |
 | Discord connection, command registration, real replies | **Not tested live** |
 | Gemini API acceptance of the model ID, Google Search, and thinking levels | **Not tested live** |
@@ -175,7 +175,7 @@ On success you should see a log line saying the bot connected to Discord. If `GE
 
 - Configuration validation: defaults, overrides, case normalization, invalid values, `minimal` rejection.
 - Startup: the bot starts without Gemini and logs a safe warning; a missing Discord token exits.
-- Gemini request construction: the exact model ID, Google Search always included, and the thinking level and token limit, verified by capturing the SDK's outgoing request before it is sent.
+- Gemini request arguments: the adapter passes the exact model ID, the Google Search tool, and the thinking level and token limit to the SDK call (checked with a fake client). The SDK's own HTTP format is not checked offline.
 - Response handling: text extraction from the SDK's own response model; empty and malformed responses produce safe errors.
 - Timeouts and concurrency: a timed-out call reports a safe error quickly; the concurrency limit holds; a timed-out call keeps its slot until its thread finishes.
 - Discord commands: four commands with valid names, descriptions, and options.
@@ -194,11 +194,50 @@ The offline tests are not a substitute for these. Run them with your own credent
 
 ## Development
 
-Offline checks:
+### Installing test dependencies
+
+The test suite needs only the project's runtime dependencies (the standard library `unittest` module handles the rest). For the optional static checker, install the development requirements:
 
 ```bash
-python3 -m py_compile bot.py config.py providers/*.py
-python3 -m pyflakes bot.py config.py providers/*.py
+pip install -r requirements-dev.txt
 ```
 
-The offline test suites are not part of this repository yet.
+### Running the offline test suite
+
+From the project root:
+
+```bash
+python -m unittest
+```
+
+A passing run ends with `OK` and exits with status 0. A failing run lists each failure and exits nonzero, so the command can be used in scripts or continuous integration.
+
+To run one module, or one test class:
+
+```bash
+python -m unittest tests.test_config -v
+python -m unittest tests.test_bot.AskCommandTests -v
+```
+
+The tests need no Discord token, no Gemini key, and no network access. They use fake SDK clients and mocked Discord interactions, and they never send traffic. Environment variables that the project reads are cleared for each test and restored afterwards, so your local `.env` values do not affect results.
+
+### Static checks
+
+```bash
+python -m py_compile bot.py config.py providers/*.py
+python -m pyflakes bot.py config.py providers tests
+```
+
+### Test layout
+
+| File | Covers |
+|---|---|
+| `tests/__init__.py` | Makes the project root importable when tests run |
+| `tests/support.py` | Shared helpers: environment isolation, fake SDK client, fake responses |
+| `tests/test_config.py` | Thinking-level validation, Gemini settings, key and token handling |
+| `tests/test_gemini_adapter.py` | Request arguments, response handling, errors, timeouts, concurrency, slot handling |
+| `tests/test_bot.py` | Message splitting and truncation, the four commands, mention protection, ephemeral replies, startup warnings, command schema |
+
+### What the offline tests do not prove
+
+They confirm that the code behaves as designed with fake dependencies. They do not confirm that Discord or Gemini accept the bot's requests, that Google Search works for the model, or that each thinking level is accepted by the live service. Those are listed under [Testing status](#testing-status).

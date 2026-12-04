@@ -1,0 +1,3 @@
+# Development and test tooling. Install with: pip install -r requirements-dev.txt
+-r requirements.txt
+pyflakes>=4.0,<5.0
