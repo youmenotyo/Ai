@@ -1,5 +1,16 @@
+# Secrets: never commit real environment files.
 .env
+.env.*
+!.env.example
+
+# Python build and cache artifacts
 __pycache__/
 *.pyc
+
+# Virtual environments
 .venv/
 venv/
+
+# Logs and editor/OS noise
+*.log
+.DS_Store
